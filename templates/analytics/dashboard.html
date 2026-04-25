@@ -1,0 +1,254 @@
+{% extends 'core/base.html' %}
+{% block title %}Analytics — StreamDesk{% endblock %}
+{% block nav_analytics %}active{% endblock %}
+{% block sb_analytics %}active{% endblock %}
+
+{% block extra_css %}
+<style>
+.chart-wrap { position:relative; height:220px; }
+.alert-row { display:flex; align-items:flex-start; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); }
+.alert-row:last-child { border-bottom:none; }
+.alert-icon { width:28px; height:28px; border-radius:5px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.alert-icon svg { width:13px; height:13px; }
+.alert-icon.info  { background:var(--purple-dim); color:var(--purple); }
+.alert-icon.warn  { background:rgba(255,179,15,0.15); color:var(--yellow); }
+.alert-icon.critical { background:var(--live-dim); color:var(--live); }
+.alert-body { flex:1; min-width:0; }
+.alert-title { font-size:12px; font-weight:600; margin-bottom:2px; }
+.alert-msg { font-size:11px; color:var(--text-3); }
+.alert-time { font-size:10px; color:var(--text-3); font-family:var(--mono); flex-shrink:0; margin-top:2px; }
+.stream-row { display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--border); }
+.stream-row:last-child { border-bottom:none; }
+.stream-row:hover { background:var(--bg-2); }
+.stream-row-info { flex:1; min-width:0; }
+.stream-row-title { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stream-row-meta  { font-size:11px; color:var(--text-3); margin-top:2px; }
+.peak-bar { height:32px; display:flex; align-items:center; gap:8px; min-width:120px; }
+.live-spark { display:flex; align-items:flex-end; gap:2px; height:28px; }
+.spark-bar { width:4px; border-radius:2px 2px 0 0; background:var(--purple); opacity:0.7; transition:height 0.4s ease; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-between mb-16">
+  <div class="page-title" style="margin-bottom:0">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Analytics
+  </div>
+  <div id="liveIndicator" style="display:none">
+    <span class="live-badge"><span class="live-dot"></span> Live Data Streaming</span>
+  </div>
+</div>
+
+<!-- LIVE METRICS (shown when stream is live) -->
+<div class="card mb-20" id="liveMetricsCard" style="display:none">
+  <div class="card-header">
+    <span class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Live Stream Metrics
+    </span>
+    <span class="live-badge"><span class="live-dot"></span> LIVE</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);">
+    <div class="metric-cell"><div class="metric-cell-label">Viewers</div><div class="metric-cell-val" id="aViewers">—</div></div>
+    <div class="metric-cell"><div class="metric-cell-label">Chat/min</div><div class="metric-cell-val" id="aChatRpm">—</div></div>
+    <div class="metric-cell"><div class="metric-cell-label">Bitrate</div><div class="metric-cell-val" id="aBitrate">—</div></div>
+    <div class="metric-cell"><div class="metric-cell-label">FPS</div><div class="metric-cell-val" id="aFps">—</div></div>
+    <div class="metric-cell"><div class="metric-cell-label">CPU</div><div class="metric-cell-val" id="aCpu">—</div></div>
+    <div class="metric-cell"><div class="metric-cell-label">New Follows</div><div class="metric-cell-val" id="aFollows" style="color:var(--purple)">—</div></div>
+  </div>
+  <!-- Live sparkline -->
+  <div style="padding:12px 16px 8px;border-top:1px solid var(--border);">
+    <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-3);margin-bottom:8px;">Viewer Trend (live)</div>
+    <div class="live-spark" id="liveSpark">
+      {% for i in "1234567891011121314151617181920" %}
+      <div class="spark-bar" style="height:4px;"></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 mb-20">
+  <!-- VIEWER CHART -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        Viewers Over Time
+      </span>
+    </div>
+    <div class="card-body">
+      <div class="chart-wrap">
+        <canvas id="viewersChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Alerts
+      </span>
+      <span style="font-size:11px;color:var(--text-3)">{{ alerts.count }} unread</span>
+    </div>
+    <div style="overflow-y:auto;max-height:260px;">
+      {% for alert in alerts %}
+      <div class="alert-row">
+        <div class="alert-icon {{ alert.severity }}">
+          {% if alert.severity == 'critical' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% elif alert.severity == 'warn' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          {% else %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% endif %}
+        </div>
+        <div class="alert-body">
+          <div class="alert-title">{{ alert.title }}</div>
+          <div class="alert-msg">{{ alert.message|truncatechars:80 }}</div>
+        </div>
+        <span class="alert-time">{{ alert.created_at|date:"H:i" }}</span>
+      </div>
+      {% empty %}
+      <div class="empty-state" style="padding:30px">No alerts — everything looks good! ✅</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- STREAMS TABLE -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Stream History
+    </span>
+  </div>
+  <div style="overflow-x:auto;">
+    {% if streams %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Status</th>
+          <th>Peak Viewers</th>
+          <th>Duration</th>
+          <th>Started</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in streams %}
+        <tr>
+          <td style="color:var(--text);font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.title }}</td>
+          <td><span class="badge badge-info">{{ s.get_category_display }}</span></td>
+          <td>
+            {% if s.is_live %}
+            <span class="badge badge-live">● LIVE</span>
+            {% else %}
+            <span class="badge badge-off">Ended</span>
+            {% endif %}
+          </td>
+          <td class="text-mono">{{ s.peak_viewers }}</td>
+          <td class="text-mono">{{ s.duration_fmt }}</td>
+          <td class="text-mono" style="color:var(--text-3)">{{ s.started_at|date:"M j, H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state" style="padding:40px">No streams yet. <a href="{% url 'stream_studio' %}" style="color:var(--purple)">Go live →</a></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── Chart.js viewer chart ──
+const chartData = {{ chart_data|safe }};
+const ctx = document.getElementById('viewersChart')?.getContext('2d');
+
+if (ctx) {
+  const datasets = chartData.slice(0,3).map((d, i) => ({
+    label: d.title,
+    data: d.viewers,
+    borderColor: ['#9146ff','#00c896','#ffb30f'][i],
+    backgroundColor: ['rgba(145,70,255,0.08)','rgba(0,200,150,0.08)','rgba(255,179,15,0.08)'][i],
+    fill: true,
+    tension: 0.4,
+    pointRadius: 2,
+    borderWidth: 2,
+  }));
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: chartData[0]?.timestamps || [],
+      datasets: datasets.length ? datasets : [{
+        label: 'No data yet',
+        data: [0,0,0,0,0],
+        borderColor: '#9146ff',
+        backgroundColor: 'rgba(145,70,255,0.08)',
+        fill: true, tension: 0.4, pointRadius: 2, borderWidth: 2,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { labels: { color: '#adadb8', font: { size: 11 }, boxWidth: 12 } },
+        tooltip: {
+          backgroundColor: '#1f1f23', borderColor: '#3a3a44', borderWidth: 1,
+          titleColor: '#efeff1', bodyColor: '#adadb8',
+        },
+      },
+      scales: {
+        x: { ticks: { color: '#53535f', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#53535f', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+      },
+    },
+  });
+}
+
+// ── Live metrics via analytics WS ──
+const liveStreams = {{ chart_data|safe }};
+const liveStreamId = liveStreams.find(s => true)?.stream_id;
+
+if (liveStreamId) {
+  document.getElementById('liveMetricsCard').style.display = 'block';
+  document.getElementById('liveIndicator').style.display = 'flex';
+  const sparkBars = document.querySelectorAll('.spark-bar');
+  const viewerHistory = [];
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const analyticsWS = new WebSocket(`${proto}://${location.host}/ws/analytics/${liveStreamId}/`);
+  analyticsWS.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.type !== 'metric') return;
+    document.getElementById('aViewers').textContent = d.viewers;
+    document.getElementById('aChatRpm').textContent = d.chat_rpm;
+    document.getElementById('aBitrate').textContent = d.bitrate + ' kbps';
+    document.getElementById('aFps').textContent = d.fps;
+    document.getElementById('aCpu').textContent = d.cpu + '%';
+    document.getElementById('aFollows').textContent = '+' + d.new_followers;
+
+    // colour CPU
+    const cpuEl = document.getElementById('aCpu');
+    cpuEl.className = 'metric-cell-val ' + (d.cpu > 80 ? 'bad' : d.cpu > 60 ? 'warn' : 'good');
+
+    // sparkline
+    viewerHistory.push(d.viewers);
+    if (viewerHistory.length > sparkBars.length) viewerHistory.shift();
+    const max = Math.max(...viewerHistory, 1);
+    sparkBars.forEach((bar, i) => {
+      const val = viewerHistory[i] || 0;
+      bar.style.height = Math.max(4, Math.round((val / max) * 28)) + 'px';
+    });
+  };
+}
+</script>
+{% endblock %}

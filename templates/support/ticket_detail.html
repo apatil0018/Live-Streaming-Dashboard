@@ -1,0 +1,155 @@
+{% extends 'core/base.html' %}
+{% block title %}Ticket #{{ ticket.id|stringformat:"s"|slice:":8" }} — StreamDesk{% endblock %}
+{% block nav_support %}active{% endblock %}
+{% block sb_support %}active{% endblock %}
+
+{% block extra_css %}
+<style>
+.ticket-detail-layout { display:grid; grid-template-columns:1fr 280px; gap:16px; align-items:start; }
+.reply-bubble { display:flex; gap:10px; margin-bottom:14px; }
+.reply-bubble.staff { flex-direction:row-reverse; }
+.reply-av { width:30px; height:30px; border-radius:6px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#fff; }
+.reply-content { flex:1; max-width:88%; }
+.reply-bubble.staff .reply-content { text-align:right; }
+.reply-box { background:var(--bg-2); border:1px solid var(--border); border-radius:8px; padding:11px 14px; font-size:13px; color:var(--text-2); line-height:1.6; }
+.reply-bubble.staff .reply-box { background:var(--purple-dim); border-color:rgba(145,70,255,0.25); }
+.reply-meta { font-size:10px; color:var(--text-3); margin-top:5px; font-family:var(--mono); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-gap mb-16">
+  <a href="{% url 'ticket_list' %}" class="btn btn-ghost btn-sm">← Back</a>
+  <div class="page-title" style="margin-bottom:0;font-size:15px;">
+    Ticket <span style="color:var(--text-3);font-family:var(--mono)">#{{ ticket.id|stringformat:"s"|slice:":8" }}</span>
+  </div>
+</div>
+
+<div class="ticket-detail-layout">
+  <!-- CONVERSATION -->
+  <div>
+    <!-- Original ticket -->
+    <div class="card mb-16">
+      <div class="card-header">
+        <span class="card-title" style="font-size:14px;text-transform:none;letter-spacing:0;">{{ ticket.subject }}</span>
+        <span class="badge {% if ticket.status == 'open' %}badge-info{% elif ticket.status == 'inprogress' %}badge-warn{% elif ticket.status == 'resolved' %}badge-online{% else %}badge-off{% endif %}">
+          {{ ticket.get_status_display }}
+        </span>
+      </div>
+      <div class="card-body">
+        <p style="font-size:13px;color:var(--text-2);line-height:1.7;">{{ ticket.description }}</p>
+        <div style="margin-top:12px;font-size:11px;color:var(--text-3);font-family:var(--mono);">
+          Submitted by {{ ticket.submitter.get_display_name }} · {{ ticket.created_at|date:"M j, Y H:i" }}
+        </div>
+      </div>
+    </div>
+
+    <!-- REPLIES -->
+    <div id="repliesContainer" style="margin-bottom:16px;">
+      {% for reply in replies %}
+      <div class="reply-bubble {% if reply.is_staff_reply %}staff{% endif %}">
+        <div class="reply-av" style="background:{{ reply.author.avatar_color }}">{{ reply.author.get_initials }}</div>
+        <div class="reply-content">
+          <div class="reply-box">{{ reply.content }}</div>
+          <div class="reply-meta">
+            {{ reply.author.get_display_name }}
+            {% if reply.is_staff_reply %}<span style="color:var(--purple)"> · Staff</span>{% endif %}
+            · {{ reply.created_at|date:"M j, H:i" }}
+          </div>
+        </div>
+      </div>
+      {% empty %}
+      <div style="font-size:12px;color:var(--text-3);text-align:center;padding:20px 0;font-style:italic;">No replies yet.</div>
+      {% endfor %}
+    </div>
+
+    <!-- REPLY BOX -->
+    {% if ticket.status != 'closed' %}
+    <div class="card">
+      <div class="card-header"><span class="card-title">Add Reply</span></div>
+      <div class="card-body">
+        <div class="field" style="margin-bottom:12px;">
+          <textarea id="replyContent" rows="4" placeholder="Type your reply…" style="width:100%;background:var(--bg-2);border:1px solid var(--border-2);border-radius:var(--radius);color:var(--text);padding:10px 12px;font-size:13px;outline:none;resize:vertical;transition:border-color var(--tr);" onfocus="this.style.borderColor='var(--purple)'" onblur="this.style.borderColor='var(--border-2)'"></textarea>
+        </div>
+        <button class="btn btn-purple" onclick="submitReply()">Send Reply</button>
+      </div>
+    </div>
+    {% else %}
+    <div class="card">
+      <div class="card-body" style="text-align:center;color:var(--text-3);font-size:13px;">This ticket is closed.</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- SIDEBAR INFO -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Details</span></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px;">Status</div>
+          <span class="badge {% if ticket.status == 'open' %}badge-info{% elif ticket.status == 'inprogress' %}badge-warn{% elif ticket.status == 'resolved' %}badge-online{% else %}badge-off{% endif %}">{{ ticket.get_status_display }}</span>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px;">Priority</div>
+          <span class="badge {% if ticket.priority == 'urgent' %}badge-crit{% elif ticket.priority == 'high' %}badge-warn{% elif ticket.priority == 'normal' %}badge-info{% else %}badge-off{% endif %}">{{ ticket.get_priority_display }}</span>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px;">Category</div>
+          <span style="font-size:13px;color:var(--text-2)">{{ ticket.get_category_display }}</span>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px;">Submitted</div>
+          <span style="font-size:11px;color:var(--text-3);font-family:var(--mono)">{{ ticket.created_at|date:"M j, Y" }}</span>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px;">Last Updated</div>
+          <span style="font-size:11px;color:var(--text-3);font-family:var(--mono)">{{ ticket.updated_at|date:"M j, Y H:i" }}</span>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px;">Replies</div>
+          <span style="font-size:13px;color:var(--text-2)">{{ replies.count }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const TICKET_ID = "{{ ticket.id }}";
+const CURRENT_COLOR = "{{ request.user.avatar_color }}";
+const CURRENT_INITIALS = "{{ request.user.get_initials }}";
+const CURRENT_NAME = "{{ request.user.get_display_name }}";
+
+async function submitReply() {
+  const content = document.getElementById('replyContent').value.trim();
+  if (!content) return;
+  const res = await fetch(`/support/${TICKET_ID}/reply/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+    body: JSON.stringify({ content }),
+  });
+  const data = await res.json();
+  if (data.id) {
+    document.getElementById('replyContent').value = '';
+    const container = document.getElementById('repliesContainer');
+    const bubble = document.createElement('div');
+    bubble.className = 'reply-bubble';
+    bubble.innerHTML = `
+      <div class="reply-av" style="background:${CURRENT_COLOR}">${CURRENT_INITIALS}</div>
+      <div class="reply-content">
+        <div class="reply-box">${esc(data.content)}</div>
+        <div class="reply-meta">${esc(data.author)} · just now</div>
+      </div>`;
+    // remove "no replies" placeholder if exists
+    container.querySelector('div[style*="font-style"]')?.remove();
+    container.appendChild(bubble);
+    bubble.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+{% endblock %}

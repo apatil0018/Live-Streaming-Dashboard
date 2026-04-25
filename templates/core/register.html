@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamDesk — Create Account</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/streamdesk.css' %}" />
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-bg-grid"></div>
+  <div class="auth-glow"></div>
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="logo-icon">SD</div>
+      <span class="logo-name">StreamDesk</span>
+    </div>
+    <h1 class="auth-heading">Create your studio</h1>
+    <p class="auth-sub">Start streaming in minutes.</p>
+    {% if messages %}{% for m in messages %}<div class="auth-alert">{{ m }}</div>{% endfor %}{% endif %}
+    <form method="POST" class="auth-form">
+      {% csrf_token %}
+      <div class="field"><label>Display Name</label><input type="text" name="display_name" placeholder="Cool Streamer" required /></div>
+      <div class="field"><label>Username</label><input type="text" name="username" placeholder="coolstreamer" required autocomplete="username" /></div>
+      <div class="field"><label>Password</label><input type="password" name="password" placeholder="••••••••" required autocomplete="new-password" /></div>
+      <button type="submit" class="auth-btn">Create Account</button>
+    </form>
+    <p class="auth-footer">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+  </div>
+</div>
+</body>
+</html>

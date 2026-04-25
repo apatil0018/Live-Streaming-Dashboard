@@ -1,0 +1,146 @@
+{% extends 'core/base.html' %}
+{% block title %}Support — StreamDesk{% endblock %}
+{% block nav_support %}active{% endblock %}
+{% block sb_support %}active{% endblock %}
+
+{% block content %}
+<div class="flex-between mb-16">
+  <div class="page-title" style="margin-bottom:0">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    Support Tickets
+  </div>
+  <button class="btn btn-purple" onclick="openModal('newTicketModal')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    New Ticket
+  </button>
+</div>
+
+<!-- STATUS TABS -->
+<div style="display:flex;gap:6px;margin-bottom:16px;" id="statusTabs">
+  <button class="btn btn-sm btn-purple tab-btn" data-status="all">All</button>
+  <button class="btn btn-sm btn-ghost tab-btn" data-status="open">Open</button>
+  <button class="btn btn-sm btn-ghost tab-btn" data-status="inprogress">In Progress</button>
+  <button class="btn btn-sm btn-ghost tab-btn" data-status="resolved">Resolved</button>
+  <button class="btn btn-sm btn-ghost tab-btn" data-status="closed">Closed</button>
+</div>
+
+<div class="card">
+  {% if tickets %}
+  <table class="data-table" id="ticketTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Subject</th>
+        <th>Category</th>
+        <th>Priority</th>
+        <th>Status</th>
+        <th>Updated</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in tickets %}
+      <tr class="ticket-row" data-status="{{ t.status }}" style="cursor:pointer;" onclick="window.location='{% url 'ticket_detail' t.id %}'">
+        <td class="text-mono" style="color:var(--text-3);font-size:11px;">#{{ t.id|stringformat:"s"|slice:":8" }}</td>
+        <td style="color:var(--text);font-weight:600;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ t.subject }}</td>
+        <td>
+          <span style="font-size:11px;color:var(--text-3)">{{ t.get_category_display }}</span>
+        </td>
+        <td>
+          <span class="badge {% if t.priority == 'urgent' %}badge-crit{% elif t.priority == 'high' %}badge-warn{% elif t.priority == 'normal' %}badge-info{% else %}badge-off{% endif %}">
+            {{ t.priority }}
+          </span>
+        </td>
+        <td>
+          <span class="badge {% if t.status == 'open' %}badge-info{% elif t.status == 'inprogress' %}badge-warn{% elif t.status == 'resolved' %}badge-online{% else %}badge-off{% endif %}">
+            {{ t.get_status_display }}
+          </span>
+        </td>
+        <td class="text-mono" style="color:var(--text-3);font-size:11px;">{{ t.updated_at|date:"M j, H:i" }}</td>
+        <td>
+          <a href="{% url 'ticket_detail' t.id %}" class="btn btn-ghost btn-xs" onclick="event.stopPropagation()">View →</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state" style="padding:60px 20px;">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="margin:0 auto 16px;opacity:0.15;display:block"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <p style="font-size:15px;font-weight:700;margin-bottom:6px;color:var(--text-2)">No tickets yet</p>
+    <p>Having an issue? We're here to help.</p>
+    <button class="btn btn-purple" style="margin-top:16px;" onclick="openModal('newTicketModal')">Open a Ticket</button>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal-overlay" id="newTicketModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">New Support Ticket</span>
+      <button class="modal-close" onclick="closeModal('newTicketModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Subject</label><input type="text" id="tSubject" placeholder="Briefly describe your issue" /></div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Category</label>
+          <select id="tCategory">
+            <option value="stream">Streaming Issue</option>
+            <option value="account">Account</option>
+            <option value="billing">Billing</option>
+            <option value="abuse">Abuse Report</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Priority</label>
+          <select id="tPriority">
+            <option value="low">Low</option>
+            <option value="normal" selected>Normal</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Description</label><textarea id="tDesc" rows="5" placeholder="Describe the issue in detail. Include any error messages, steps to reproduce, etc."></textarea></div>
+      <button class="btn btn-purple w-full" onclick="submitNewTicket()">Submit Ticket</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Tab filter
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('btn-purple'); b.classList.add('btn-ghost'); });
+    btn.classList.add('btn-purple'); btn.classList.remove('btn-ghost');
+    const status = btn.dataset.status;
+    document.querySelectorAll('.ticket-row').forEach(row => {
+      row.style.display = (status === 'all' || row.dataset.status === status) ? '' : 'none';
+    });
+  });
+});
+
+async function submitNewTicket() {
+  const subject = document.getElementById('tSubject').value.trim();
+  const description = document.getElementById('tDesc').value.trim();
+  if (!subject || !description) return;
+  const res = await fetch('/support/create/', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json','X-CSRFToken':CSRF_TOKEN},
+    body: JSON.stringify({
+      subject, description,
+      category: document.getElementById('tCategory').value,
+      priority: document.getElementById('tPriority').value,
+    }),
+  });
+  const data = await res.json();
+  if (data.success) window.location = `/support/${data.id}/`;
+}
+</script>
+{% endblock %}
